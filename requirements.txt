@@ -1,0 +1,15 @@
+torch==2.6.0
+torchvision==0.21.0
+open-clip-torch==2.32.0
+transformers==4.49.0
+albumentations==1.4.3
+opencv-python-headless==4.11.0.86
+scikit-image==0.25.2
+numpy>=1.26,<2.4
+scikit-learn>=1.4,<1.9
+Pillow>=10
+packaging>=23
+tqdm>=4.66
+ftfy>=6.1
+einops>=0.7
+regex>=2023.10.3

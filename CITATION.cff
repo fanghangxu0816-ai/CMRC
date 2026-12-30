@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the associated paper."
+title: "CMRC: Consistent multi-level representation calibration for cross-domain zero-shot anomaly detection"
+type: software
+authors: &authors
+  - family-names: Fang
+    given-names: Hangxu
+  - family-names: Wang
+    given-names: Gui
+  - family-names: Wu
+    given-names: Jinjian
+  - family-names: An
+    given-names: Liyan
+  - family-names: Lu
+    given-names: Wanglong
+  - family-names: Zhao
+    given-names: Hanli
+preferred-citation:
+  type: article
+  authors: *authors
+  title: "CMRC: Consistent multi-level representation calibration for cross-domain zero-shot anomaly detection"
+  journal: Neurocomputing
+  year: 2027
+  volume: 715
+  start: 135866
+  doi: "10.1016/j.neucom.2026.135866"

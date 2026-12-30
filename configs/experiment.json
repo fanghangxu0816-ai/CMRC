@@ -1,0 +1,15 @@
+{
+ "dataset":"visa","key":"test","seed":222,"split_seed":42,
+ "image_size":518, "features_list":[6,12,18,24],
+ "prompt_num":3, "prompt_context_len":5, "prompt_state_len":5,
+ "num_flows":10,"sample_num":1,"eval_samples":10,
+ "epochs":30,"batch_size":8,"save_freq":2,"alpha":0.999,
+ "learning_rate":0.00001,"learning_rate_PFL":0.0002,"learning_rate_prompt":0.0002,"learning_rate_linear":0.00001,
+ "use_cap":true,"cap_lr_scale":1.0,"source_only_prompts":true,
+ "use_prototype_memory":true,"enable_cross_domain":true,
+ "num_prototypes":3,"domain_prototypes":2,"prototype_momentum":0.95,"prototype_weight":0.05,
+ "use_sparse_prototype":true,"use_sparse_test":true,"lambda_sparse":0.01,
+ "tau_simplex":3.0,"sparse_max_iter":30,"sparse_weight":0.5,
+ "prototype_wrapper":false,"single_stage_final_head":false,
+ "fusion_weights":[1.0,0.0,0.0]
+}
