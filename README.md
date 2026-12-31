@@ -1,71 +1,81 @@
-# CMRC
+# CMRC: Consistent Multi-level Representation Calibration for Cross-Domain Zero-Shot Anomaly Detection
 
-**Consistent Multi-level Representation Calibration for Cross-Domain Zero-Shot Anomaly Detection**
+Hangxu Fang, Gui Wang, Jinjian Wu, Liyan An, Wanglong Lu, Hanli Zhao
 
-Hangxu Fang, Gui Wang, Jinjian Wu, Liyan An, Wanglong Lu, Hanli Zhao  
-[Neurocomputing · DOI 10.1016/j.neucom.2026.135866](https://doi.org/10.1016/j.neucom.2026.135866) · [Usage guide](docs/implementation.md) · [Citation](CITATION.cff)
+Official PyTorch implementation of our [Neurocomputing](https://doi.org/10.1016/j.neucom.2026.135866) paper. &nbsp; [[arXiv]](https://arxiv.org/abs/2612.16016) &nbsp; [[PDF]](https://arxiv.org/pdf/2612.16016)
 
-CMRC studies whether a threshold chosen on labeled source images still works when the product category changes. This repository trains on VisA, sets separate image and pixel thresholds on held-out VisA examples and applies both to a target dataset such as MVTec AD.
+We select the anomaly thresholds on VisA and use them unchanged on new datasets. To keep scores comparable across domains, CMRC recalibrates CLIP patch features, learns prototypes of normal images and adapts text prompts to unseen categories.
 
-The included workflow runs VisA → MVTec AD. It supports text-only scoring and three-component fusion. CPU tests use a synthetic fixture. Full benchmark training requires separate data and pretrained weights.
+![Anomaly maps and score distributions for Bayes-PFL, AdaptCLIP, VisualAD and CMRC](./cmrc.png)
 
-## Installation
+*The dashed black line marks the threshold chosen on VisA. The orange line marks the threshold that maximizes F1 on DTD-Synthetic. For CMRC (right), the two nearly coincide.*
 
-Use Python 3.12 and a fresh environment. The synthetic test runs on CPU. Training ViT-L/14 at 518 px is intended for a CUDA machine. Install a matching PyTorch 2.6.0 and torchvision 0.21.0 build for that machine first.
+## Requirements
+
+We use Python 3.12, PyTorch 2.6.0 and torchvision 0.21.0 with CUDA.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-bash scripts/smoke.sh
+git clone https://github.com/fanghangxu0816-ai/CMRC.git
+cd CMRC
+pip install -r requirements.txt
 ```
 
-The smoke test creates random weights and synthetic images in a temporary directory, trains a small model, reloads a checkpoint, and checks the source thresholds and the fused target scores. It requires no benchmark images or pretrained weights. Its scores have no scientific meaning.
+## Data preparation
 
-## Data and pretrained model
+For the VisA → MVTec AD experiment, download [VisA](https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar), [MVTec AD](https://www.mvtec.com/company/research/datasets/mvtec-ad) and the OpenAI CLIP weights [ViT-L/14@336px](https://openaipublic.azureedge.net/clip/models/3035c92b350959924f9f00213499208652fc7ea050643e8b385c2dac08641f02/ViT-L-14-336px.pt). Arrange them as follows.
 
-1. Obtain [VisA](https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar) and [MVTec AD](https://www.mvtec.com/company/research/datasets/mvtec-ad) from their providers. Place the extracted class directories under `data/visa/` and `data/mvtec/`. For native VisA, keep `data/visa/split_csv/1cls.csv` alongside the class directories. For MVTec AD, a typical image is `data/mvtec/bottle/test/good/000.png`.
-2. Place the trusted [OpenAI ViT-L/14@336px weights](https://openaipublic.azureedge.net/clip/models/3035c92b350959924f9f00213499208652fc7ea050643e8b385c2dac08641f02/ViT-L-14-336px.pt) at `weights/ViT-L-14-336px.pt`. The tokenizer uses the BPE vocabulary installed with OpenCLIP.
-3. Build the manifests. Skip the first two commands if you already have compatible Bayes-PFL manifests. The indexer leaves images in place and refuses to overwrite an existing manifest.
+```text
+data/
+  visa/
+    split_csv/1cls.csv
+    candle/
+    ...
+  mvtec/
+    bottle/
+      test/
+      ground_truth/
+    ...
+weights/
+  ViT-L-14-336px.pt
+```
+
+Run these commands once to generate `data/meta_visa.json` and `data/meta_mvtec.json`. Skip this step if you already have the [Bayes-PFL metadata](docs/implementation.md#manifests).
 
 ```bash
 python prepare.py data visa
 python prepare.py data mvtec
-python data.py data visa
-python data.py data mvtec
 ```
 
-The input key `test` follows Bayes-PFL's labeled source-pool convention. The VisA pool includes normal and anomalous images. Training uses a stratified 80% subset, with 20% reserved for validation. MVTec AD labels are used only for target metrics. The [data notes](docs/implementation.md#manifests) describe alternate layouts.
+## Training
 
-## Train and evaluate
+We train on 80% of the labeled VisA test split and use the remaining 20% for validation. The training settings are in [configs/experiment.json](configs/experiment.json).
 
-Run training and both evaluation modes from the repository root. Use a new run directory for each experiment.
+```bash
+python train.py --train_data_path data \
+    --pretrained_path weights/ViT-L-14-336px.pt \
+    --save_path runs/visa --seed 222 --split_seed 42
+```
+
+## Testing
+
+To test on MVTec AD, keep `split.json` next to the checkpoint. If training ended before Stage II, use `best_stage1.pth` instead.
+
+```bash
+python evaluate.py --checkpoint runs/visa/best_stage2.pth \
+    --weights weights/ViT-L-14-336px.pt \
+    --source-root data --target-root data --target mvtec \
+    --fusion paper --output runs/visa/mvtec
+```
+
+In `runs/visa/mvtec/metrics.json`, `results` reports two F1 scores. `f1` uses the image and pixel thresholds selected on VisA. `f1max` uses the best thresholds on MVTec AD.
+
+To train once and evaluate both text-only and fused scores, use the [shell script](scripts/visa_to_mvtec.sh) with a fresh output directory.
 
 ```bash
 bash scripts/visa_to_mvtec.sh data weights/ViT-L-14-336px.pt runs/visa_222
 ```
 
-The script selects the best Stage II checkpoint if available, otherwise the best Stage I checkpoint. Results go to `mvtec_text/` and `mvtec_paper/` beneath the run directory. Each contains source and target prediction CSVs and a metrics JSON file. Both modes use the same checkpoint and split.
-
-To run individual steps, use the following commands. Keep `split.json` next to the checkpoint.
-
-```bash
-python train.py --train_data_path data --pretrained_path weights/ViT-L-14-336px.pt \
-  --save_path runs/experiment --seed 222 --split_seed 42
-
-python evaluate.py --checkpoint runs/experiment/best_stage1.pth \
-  --weights weights/ViT-L-14-336px.pt --source-root data --target-root data \
-  --target mvtec --fusion paper --output runs/experiment/stage1_mvtec
-```
-
-The [configuration](configs/experiment.json) controls prompt counts, learning rates, prototype settings and the training budget. Evaluation uses ten samples per prompt. With `--fusion text`, the image score is the text posterior. With `--fusion paper`, it is `0.8 * text + 0.1 * dprm + 0.1 * peak`. Both use the same pixel map. The default `--fusion checkpoint` reads the training configuration, which uses text-only scoring in the supplied preset.
-
-### Reading the results
-
-- `validation` records the thresholds selected on the source validation split. In `results`, `f1` uses those exact thresholds and `f1max` is a post-hoc upper bound using target labels.
-- Scores are fractions in [0, 1]. The evaluator pools samples across classes. It computes exact image metrics and approximates pixel metrics using 65,536 fixed bins to limit memory use. Undefined ranking metrics are written as `null`.
-- `source.csv` and `target.csv` retain the three component scores for every image. Do not commit these files, image paths, datasets or weights.
+See the [usage guide](docs/implementation.md) for other datasets and evaluation options.
 
 ## Citation
 
@@ -81,4 +91,6 @@ The [configuration](configs/experiment.json) controls prompt counts, learning ra
 }
 ```
 
-This project builds on [Bayes-PFL](https://github.com/xiaozhen228/Bayes-PFL) and [OpenAI CLIP](https://github.com/openai/CLIP). Please cite their work when relevant. See [third-party notices](THIRD_PARTY.md) for attribution and licensing status.
+## Acknowledgements
+
+Our code is based on [Bayes-PFL](https://github.com/xiaozhen228/Bayes-PFL) and [CLIP](https://github.com/openai/CLIP). We thank the authors for sharing their code. See [THIRD_PARTY.md](THIRD_PARTY.md) for details.
